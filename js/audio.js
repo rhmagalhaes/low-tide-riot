@@ -67,7 +67,7 @@ const Voice = (() => {
 /* Race music from YouTube, in YouTube's own visible player. The backup tune plays until YouTube really starts, or if it can't. */
 const Tube = (() => {
   const ID = /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/;
-  let list = store.get('ltr2-songs') || SONGS, use = store.get('ltr2-yt') ?? true, n = store.get('ltr2-next') || 0, frame = null, state = 'off', timer = 0, why = '', fails = 0;
+  let quiet = false, list = store.get('ltr2-songs') || SONGS, use = store.get('ltr2-yt') ?? true, n = store.get('ltr2-next') || 0, frame = null, state = 'off', timer = 0, why = '', fails = 0;
   const HOSTED = /^https?:$/.test(location.protocol);
   const send = (func, args = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event:'command', func, args }), '*');
   addEventListener('securitypolicyviolation', e => { if (/youtube/.test(e.blockedURI) || (/frame|child/.test(e.violatedDirective) && frame)) fail('This page does not allow YouTube.', true); });
@@ -77,11 +77,13 @@ const Tube = (() => {
     if (m.event === 'onReady' || m.event === 'initialDelivery') { send('setVolume', [70]); if (!Sound.on) send('mute'); send('playVideo'); }
     if (m.event === 'onError') fail(`YouTube would not play this one here (code ${m.info}).`);
     const s = m.event === 'onStateChange' ? m.info : m.event === 'infoDelivery' ? m.info?.playerState : undefined;
-    if (s === 1) { state = 'playing'; fails = 0; clearTimeout(timer); Sound.tune(false); }
+    // Time moving before the song itself plays means YouTube is showing an advert: let it run, without our own music on top
+    if (state === 'loading' && s === undefined && m.info?.currentTime > .1) { state = 'ad'; clearTimeout(timer); Sound.tune(false); $('ytName').textContent = 'Advert, then ' + list[n % list.length][1]; if (held) send('pauseVideo'); }
+    if (s === 1) { state = 'playing'; $('ytName').textContent = list[n % list.length][1]; if (held) send('pauseVideo'); fails = 0; clearTimeout(timer); Sound.tune(false); }
     if (s === 0 && state === 'playing') { next(); load(); }
   });
   function fail(text, block) { why = text; state = 'failed'; clearTimeout(timer); if (block) blocked = true; remove(); if (wanted) { Sound.tune(true); UI.toast(text + ' Playing the game\'s own music.'); next(); } }
-  let blocked = false, wanted = false;
+  let blocked = false, wanted = false, held = false; const live = () => state === 'playing' || state === 'ad' || state === 'loading';
   const next = () => { n = (n + 1) % Math.max(1, list.length); store.set('ltr2-next', n); };
   const remove = () => { frame?.remove(); frame = null; $('yt').hidden = true; };
   function load() {
@@ -91,14 +93,14 @@ const Tube = (() => {
     frame.onload = () => { let k = 0; const f = frame, i = setInterval(() => { if (f !== frame || state !== 'loading' || k++ > 12) return clearInterval(i); f.contentWindow.postMessage(JSON.stringify({ event:'listening', id:1, channel:'widget' }), '*'); }, 250); };
     $('ytBox').append(frame);
     // Not started after a while: keep the player up (a tap may be needed on phones) but don't race in silence.
-    timer = setTimeout(() => { if (state === 'loading' && wanted) { Sound.tune(true); UI.toast('YouTube has not started. Tap its play button, or keep the game\'s own music.'); } }, 6000);
+    timer = setTimeout(() => { if (state === 'loading' && wanted && !held) { Sound.tune(true); UI.toast('YouTube has not started. Tap its play button, or keep the game\'s own music.'); } }, 6000);
   }
   return {
     ID, HOSTED, get list() { return list; }, get use() { return use; }, get state() { return state; }, get why() { return !HOSTED ? 'YouTube only plays when the game runs from a web address. This copy was opened as a file, so it uses the game\'s own music.' : blocked ? 'This page does not allow YouTube, so the game\'s own music plays here.' : why; },
     setUse(v) { use = v; store.set('ltr2-yt', v); }, setList(l) { list = l; n = 0; store.set('ltr2-songs', l); store.set('ltr2-next', 0); },
-    start(zone) { wanted = true; Sound.tune(false, zone); if (use && HOSTED && !blocked && list.length) load(); else Sound.tune(true, zone); },
-    stop() { if (wanted && (state === 'playing' || state === 'loading')) next(); wanted = false; clearTimeout(timer); state = 'off'; remove(); Sound.tune(false); },
-    pause(p) { if (!wanted) return; if (state === 'playing') send(p ? 'pauseVideo' : 'playVideo'); else Sound.tune(!p); if (!p && state !== 'playing' && !(use && HOSTED && !blocked && frame)) Sound.tune(true); },
-    duck(v) { if (state === 'playing') send('setVolume', [v ? 25 : 70]); }, mute(m) { send(m ? 'mute' : 'unMute'); },
+    start(zone) { wanted = true; held = false; Sound.tune(false, zone); if (use && HOSTED && !blocked && list.length) load(); else Sound.tune(true, zone); },
+    stop() { if (wanted && live()) next(); wanted = false; clearTimeout(timer); state = 'off'; remove(); Sound.tune(false); },
+    pause(p) { if (!wanted) return; held = p; if (frame) send(p ? 'pauseVideo' : 'playVideo'); if (p) { quiet = Sound.tuneOn; Sound.tune(false); } else if (!frame || quiet) Sound.tune(true); },
+    duck(v) { if (state === 'playing' || state === 'ad') send('setVolume', [v ? 25 : 70]); }, mute(m) { send(m ? 'mute' : 'unMute'); },
   };
 })();
