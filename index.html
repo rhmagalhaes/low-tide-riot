@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Low Tide Riot</title>
+<meta name="claude:search" content="Low Tide Riot is an original arcade combat racing game seen from an angled isometric view. Pick one of six pilots, race five shell-backed vehicles across six tracks on a drained seabed, earn pearls, upgrade in the garage and win a three-zone championship. It has a recorded announcer, race music, two-player split screen, and plays with keyboard, game controller or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="huds"></div>
+<div id="tools"><button id="bPause">Pause</button></div>
+<canvas id="map" width="260" height="200"></canvas>
+<div id="yt" hidden><div id="ytBox"></div><div id="ytName"></div></div>
+<div id="cap"></div>
+<div id="toast"></div>
+<div id="touch">
+  <div class="pad" id="steer"><i></i></div>
+  <div class="pad gas" data-a="gas">Gas</div><div class="pad brake" data-a="brake">Brake</div>
+  <div class="pad fire" data-a="fire">Fire</div><div class="pad slick" data-a="trap">Trap</div><div class="pad surge" data-a="boost">Boost</div>
+</div>
+<main id="screen"><p id="loading">Letting the water out</p></main>
+<div id="pad" hidden>
+  <h2>Controller check</h2><div class="id" id="gId"></div><div id="gInfo"></div><div id="gAx"></div><div class="bt" id="gBt"></div>
+  <div>Game is receiving</div><div class="bt" id="gAct"></div>
+  <div class="row"><button id="bMap">Remap controller</button><button id="bReset">Default buttons</button><button id="bClose">Close</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/world.js"></script>
+<script src="js/race.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
